@@ -135,6 +135,7 @@ function registerTools(server: McpServer): void {
     end: z.string().optional().describe('ISO datetime/date for the event end'),
     allDay: z.boolean().optional().describe('Schedule as an all-day event. Also inferred when start is an ISO date like 2026-05-30.'),
     durationMinutes: z.number().int().positive().optional().describe('Used when end is omitted (default 60)'),
+    timezone: z.string().optional().describe('IANA zone for timed events, e.g. Europe/London. Omit for Europe/Bucharest (or the event existing zone).'),
   };
   const scheduleHint = 'Call list_free_slots for the target day to see open times, or list_schedule to see all events.';
 
@@ -171,6 +172,7 @@ function registerTools(server: McpServer): void {
         reminders: z.array(z.object({ method: z.literal('popup'), minutes: z.number().int().nonnegative() })).optional(),
         guests: z.array(z.string().email()).optional(),
         googleMeet: z.boolean().optional(),
+        timezone: z.string().optional().describe('IANA zone for timed events, e.g. Europe/London. Omit for Europe/Bucharest (or the event existing zone).'),
       },
     },
     async (input) => fromAgent(await agentAddEvent({ ...input, reminders: input.reminders as Reminder[] | undefined })),
@@ -209,6 +211,7 @@ function registerTools(server: McpServer): void {
     end: z.string().optional().describe('ISO datetime/date for the event end'),
     allDay: z.boolean().optional().describe('Schedule as an all-day event. Also inferred when start is an ISO date like 2026-05-30.'),
     durationMinutes: z.number().int().positive().optional().describe('Used when end is omitted (default 60)'),
+    timezone: z.string().optional().describe('IANA zone for timed events, e.g. Europe/London. Omit for Europe/Bucharest (or the event existing zone).'),
   };
 
   server.registerTool(

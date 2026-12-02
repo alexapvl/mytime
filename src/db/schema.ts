@@ -126,6 +126,9 @@ function migrateSchema(database: Database.Database): void {
   if (!names.has('conference_request_id')) {
     database.exec('ALTER TABLE items ADD COLUMN conference_request_id TEXT');
   }
+  if (!names.has('timezone')) {
+    database.exec('ALTER TABLE items ADD COLUMN timezone TEXT');
+  }
 
   const remoteLinkColumns = database.prepare('PRAGMA table_info(remote_links)').all() as { name: string }[];
   const remoteLinkNames = new Set(remoteLinkColumns.map((column) => column.name));

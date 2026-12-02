@@ -51,6 +51,7 @@ export type Item = {
   start?: string;
   end?: string;
   allDay: boolean;
+  timezone?: string;
   googleEventId?: string;
   googleCalendarId?: string;
   syncedAt?: string;
@@ -86,6 +87,7 @@ export type ItemRow = {
   start: string | null;
   end: string | null;
   all_day: number;
+  timezone: string | null;
   google_event_id: string | null;
   google_calendar_id: string | null;
   synced_at: string | null;
@@ -136,6 +138,7 @@ export function rowToItem(row: ItemRow): Item {
     start: row.start ?? undefined,
     end: row.end ?? undefined,
     allDay: Boolean(row.all_day),
+    timezone: row.timezone ?? undefined,
     googleEventId: row.google_event_id ?? undefined,
     googleCalendarId: row.google_calendar_id ?? undefined,
     syncedAt: row.synced_at ?? undefined,
@@ -168,6 +171,7 @@ export function itemToRow(item: Item): ItemRow {
     start: item.start ?? null,
     end: item.end ?? null,
     all_day: item.allDay ? 1 : 0,
+    timezone: item.timezone ?? null,
     google_event_id: item.googleEventId ?? null,
     google_calendar_id: item.googleCalendarId ?? null,
     synced_at: item.syncedAt ?? null,

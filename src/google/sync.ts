@@ -32,6 +32,7 @@ import { cleanTitle } from '../lib/textClean.js';
 import { stripMytimeSyncEnvelope } from '../lib/syncNotes.js';
 import { parseGoogleReminders } from '../lib/reminders.js';
 import { findMeetingUrl, meetingProviderForUrl } from '../lib/meetings.js';
+import { DEFAULT_EVENT_TIMEZONE } from '../lib/timezone.js';
 import type {
   AttendeeResponseStatus,
   EventAttendee,
@@ -305,6 +306,7 @@ export async function pushTask(item: Item): Promise<boolean> {
       start: item.start,
       end: item.end,
       allDay: item.allDay,
+      timeZone: itemTimezone(item),
       mytimeType: 'task',
       mytimeId: item.id,
     },
@@ -337,6 +339,7 @@ export async function pushEvent(item: Item): Promise<boolean> {
       start: item.start,
       end: item.end,
       allDay: item.allDay,
+      timeZone: itemTimezone(item),
       reminders: item.reminders,
       attendees: requestedAttendees,
       conferenceRequestId:
@@ -369,6 +372,10 @@ export async function pushLocalItem(item: Item): Promise<boolean> {
   if (item.source === 'task') return pushTask(item);
   if (item.source === 'event') return pushEvent(item);
   return false;
+}
+
+function itemTimezone(item: Item): string | undefined {
+  return item.allDay ? undefined : item.timezone ?? DEFAULT_EVENT_TIMEZONE;
 }
 
 function parseEventTime(value: string, allDay: boolean): string {

@@ -28,9 +28,10 @@ import { rankItems } from '../lib/itemSearch.js';
 import { isoOffsetMismatch } from '../lib/isoOffset.js';
 import { listFreeSlots } from '../lib/scheduleOverlap.js';
 import { allDayRange, defaultEnd, multiDayAllDayRange, todayEnd, todayStart } from '../lib/time.js';
+import { DEFAULT_EVENT_TIMEZONE, isValidTimezone, toZonedIso } from '../lib/timezone.js';
 import { parseDayArg } from './dates.js';
 import { ensureFresh, markSyncFresh } from './fresh.js';
-import { ok, err, type AgentResult } from './types.js';
+import { ok, err, type AgentErr, type AgentResult } from './types.js';
 import { detailItem, listScheduleItem, listTask, pastDueItem } from './views.js';
 import { getDefaultMeetingProvider, getMeta, META_KEYS } from '../db/meta.js';
 import { inferEventKitBackend, mytimeCalendarName } from '../calendar/backend.js';
@@ -50,12 +51,33 @@ import {
 const SCHEDULE_HINT =
   'Run `mytime agent slots --date <day>` before scheduling, or `mytime agent schedule list` to inspect the day.';
 
-function offsetError(...values: Array<string | undefined>): AgentResult | null {
-  for (const value of values) {
-    const message = value ? isoOffsetMismatch(value) : null;
+type TimedInput = { zone: string; start: string; end: string };
+
+/**
+ * Timed events live in one IANA zone: the requested one, else the item's existing zone, else the
+ * default (Europe/Bucharest). Offset-less input is read as wall-clock in that zone and stored with
+ * the correct offset; an explicit offset that disagrees with the zone is rejected.
+ */
+function prepareTimed(
+  start: string,
+  end: string | undefined,
+  requested: string | undefined,
+  existing: string | undefined,
+  durationMinutes = 60,
+): TimedInput | AgentErr {
+  const zone = requested ?? existing ?? DEFAULT_EVENT_TIMEZONE;
+  if (!isValidTimezone(zone)) {
+    return err(`Invalid timezone: ${zone}. Use an IANA name like Europe/Bucharest.`, undefined, 2);
+  }
+  for (const value of [start, end]) {
+    const message = value ? isoOffsetMismatch(value, zone) : null;
     if (message) return err(message, undefined, 2);
   }
-  return null;
+  const zonedStart = toZonedIso(start, zone);
+  const zonedEnd = end
+    ? toZonedIso(end, zone)
+    : DateTime.fromISO(zonedStart, { zone }).plus({ minutes: durationMinutes }).toISO()!;
+  return { zone, start: zonedStart, end: zonedEnd };
 }
 
 async function syncPush(id: string): Promise<string> {
@@ -504,12 +526,11 @@ export async function agentScheduleTask(input: {
   end?: string;
   allDay?: boolean;
   durationMinutes?: number;
+  timezone?: string;
 }): Promise<AgentResult> {
-  const { id, start, end, allDay, durationMinutes } = input;
+  const { id, start, end, allDay, durationMinutes, timezone } = input;
   if (!DateTime.fromISO(start).isValid) return err(`Invalid start datetime: ${start}`, undefined, 2);
   if (end && !DateTime.fromISO(end).isValid) return err(`Invalid end datetime: ${end}`, undefined, 2);
-  const badOffset = offsetError(start, end);
-  if (badOffset) return badOffset;
   await ensureFresh();
   const useAllDay = allDay === true || !start.includes('T');
   if (useAllDay) {
@@ -521,9 +542,11 @@ export async function agentScheduleTask(input: {
     const note = await syncPush(id);
     return ok({ message: `Scheduled all day${note}`, item: detailItem(result) });
   }
-  const finalEnd = end ?? defaultEnd(start, durationMinutes ?? 60);
-  if (DateTime.fromISO(finalEnd) <= DateTime.fromISO(start)) return err('end must be after start', undefined, 2);
-  const result = scheduleItem(id, start, finalEnd);
+  const timed = prepareTimed(start, end, timezone, getItem(id)?.timezone, durationMinutes);
+  if ('kind' in timed) return timed;
+  const finalEnd = timed.end;
+  if (DateTime.fromISO(finalEnd) <= DateTime.fromISO(timed.start)) return err('end must be after start', undefined, 2);
+  const result = scheduleItem(id, timed.start, finalEnd, timezone);
   if (!result) return err(`Cannot schedule: no task with id ${id} (external events are read-only)`, [SCHEDULE_HINT]);
   const note = await syncPush(id);
   return ok({ message: `Scheduled${note}`, item: detailItem(result) }, ['Run `mytime agent schedule list` to review']);
@@ -563,11 +586,10 @@ export async function agentAddEvent(input: {
   reminders?: Reminder[];
   guests?: string[];
   googleMeet?: boolean;
+  timezone?: string;
 }): Promise<AgentResult> {
-  const { title, notes, location, url, start, end, allDay, reminders, guests, googleMeet } = input;
+  const { title, notes, location, url, start, end, allDay, reminders, guests, googleMeet, timezone } = input;
   if (!DateTime.fromISO(start).isValid) return err(`Invalid start: ${start}`, undefined, 2);
-  const badOffset = offsetError(start, end);
-  if (badOffset) return badOffset;
   const invalidGuest = guests?.find((email) => !isEmail(email));
   if (invalidGuest) return err(`Invalid guest email: ${invalidGuest}`, undefined, 2);
   await ensureFresh();
@@ -582,6 +604,12 @@ export async function agentAddEvent(input: {
   const useAllDay = allDay === true || !start.includes('T');
   let finalStart = start;
   let finalEnd = end ?? defaultEnd(start);
+  if (!useAllDay) {
+    const timed = prepareTimed(start, end, timezone, undefined);
+    if ('kind' in timed) return timed;
+    finalStart = timed.start;
+    finalEnd = timed.end;
+  }
   if (useAllDay) {
     const startDay = start.includes('T') ? DateTime.fromISO(start).toISODate()! : start.slice(0, 10);
     finalStart = allDayRange(startDay).start;
@@ -601,6 +629,7 @@ export async function agentAddEvent(input: {
     start: finalStart,
     end: finalEnd,
     allDay: useAllDay,
+    timezone: useAllDay ? undefined : timezone,
     reminders,
     attendees: attendeesFromEmails(guests),
     meetingProvider,
@@ -670,12 +699,11 @@ export async function agentScheduleEvent(input: {
   end?: string;
   allDay?: boolean;
   durationMinutes?: number;
+  timezone?: string;
 }): Promise<AgentResult> {
-  const { id, start, end, allDay, durationMinutes } = input;
+  const { id, start, end, allDay, durationMinutes, timezone } = input;
   if (!DateTime.fromISO(start).isValid) return err(`Invalid start datetime: ${start}`, undefined, 2);
   if (end && !DateTime.fromISO(end).isValid) return err(`Invalid end datetime: ${end}`, undefined, 2);
-  const badOffset = offsetError(start, end);
-  if (badOffset) return badOffset;
   await ensureFresh();
   const item = getItem(id);
   if (!item) return err(`No item with id ${id}`);
@@ -702,13 +730,15 @@ export async function agentScheduleEvent(input: {
     const note = await syncPush(id);
     return ok({ message: `Event rescheduled all day${note}`, item: detailItem(result) });
   }
-  const finalEnd = end ?? defaultEnd(start, durationMinutes ?? 60);
-  if (DateTime.fromISO(finalEnd) <= DateTime.fromISO(start)) return err('end must be after start', undefined, 2);
+  const timed = prepareTimed(start, end, timezone, item.timezone, durationMinutes);
+  if ('kind' in timed) return timed;
+  const finalEnd = timed.end;
+  if (DateTime.fromISO(finalEnd) <= DateTime.fromISO(timed.start)) return err('end must be after start', undefined, 2);
   if (item.source === 'external') {
     try {
       const updated = await updateExternalEvent(
         item,
-        { start, end: finalEnd, allDay: false },
+        { start: timed.start, end: finalEnd, allDay: false },
         { notifyGuests: hasOtherAttendees(item) },
       );
       return ok({ message: 'External event rescheduled', item: detailItem(updated) }, [SCHEDULE_HINT]);
@@ -716,7 +746,7 @@ export async function agentScheduleEvent(input: {
       return err((error as Error).message);
     }
   }
-  const result = rescheduleLocalItem(id, start, finalEnd, false);
+  const result = rescheduleLocalItem(id, timed.start, finalEnd, false, timezone);
   if (!result) return err(`Cannot reschedule event ${id}`);
   const note = await syncPush(id);
   return ok({ message: `Event rescheduled${note}`, item: detailItem(result) }, [SCHEDULE_HINT]);

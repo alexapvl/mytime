@@ -79,15 +79,15 @@ function printAgentHelp(topic?: string, requested = false, json = false): never 
       'mytime agent task add --title <text> [--notes] [--url] [--project] [--tags a,b] [--priority 0-3]',
       'mytime agent task quick "<natural language>"',
       'mytime agent task update <id> [--title] [--notes] [--url] [--project] [--tags] [--priority]',
-      'mytime agent task schedule <id> --start <iso> [--end] [--all-day] [--duration-minutes 60]',
+      'mytime agent task schedule <id> --start <iso> [--end] [--all-day] [--duration-minutes 60] [--timezone <IANA>]',
       'mytime agent task done <id> [--done true|false]',
       'mytime agent task delete <id>',
     ],
     event: [
-      'mytime agent event add --title <text> --start <iso> [--end] [--all-day] [--notes] [--location] [--url] [--guests a@b.com,c@d.com] [--google-meet]',
+      'mytime agent event add --title <text> --start <iso> [--end] [--all-day] [--notes] [--location] [--url] [--guests a@b.com,c@d.com] [--google-meet] [--timezone <IANA>]',
       'mytime agent event quick "<natural language>"',
       'mytime agent event update <id> [--title] [--notes] [--location] [--url]',
-      'mytime agent event schedule <id> --start <iso> [--end] [--all-day] [--duration-minutes 60]',
+      'mytime agent event schedule <id> --start <iso> [--end] [--all-day] [--duration-minutes 60] [--timezone <IANA>]',
       'mytime agent event delete <id>',
       'mytime agent event respond <id> yes|maybe|no',
     ],
@@ -300,8 +300,8 @@ async function runTaskCommand(
       );
     }
     case 'schedule': {
-      validateFlags(flags, ['start', 'end', 'all-day', 'duration-minutes'], 'mytime agent task schedule', [
-        'Usage: mytime agent task schedule <id> --start <iso> [--end] [--all-day] [--duration-minutes 60]',
+      validateFlags(flags, ['start', 'end', 'all-day', 'duration-minutes', 'timezone'], 'mytime agent task schedule', [
+        'Usage: mytime agent task schedule <id> --start <iso> [--end] [--all-day] [--duration-minutes 60] [--timezone <IANA>]',
       ]);
       const id = requirePos([sub, ...rest], 1, 'task id', ['Usage: mytime agent task schedule <id> --start <iso>']);
       const start = flagString(flags, 'start');
@@ -313,6 +313,7 @@ async function runTaskCommand(
           end: flagString(flags, 'end'),
           allDay: flagBool(flags, 'all-day'),
           durationMinutes: flagInt(flags, 'duration-minutes'),
+          timezone: flagString(flags, 'timezone'),
         }),
         { json },
       );
@@ -341,8 +342,8 @@ async function runEventCommand(
 ): Promise<number> {
   switch (sub) {
     case 'add': {
-      validateFlags(flags, ['title', 'start', 'end', 'all-day', 'notes', 'location', 'url', 'reminders', 'guests', 'google-meet'], 'mytime agent event add', [
-        'Usage: mytime agent event add --title <text> --start <iso> [--end] [--all-day] [--notes] [--location] [--url] [--guests a@b.com,c@d.com] [--google-meet]',
+      validateFlags(flags, ['title', 'start', 'end', 'all-day', 'notes', 'location', 'url', 'reminders', 'guests', 'google-meet', 'timezone'], 'mytime agent event add', [
+        'Usage: mytime agent event add --title <text> --start <iso> [--end] [--all-day] [--notes] [--location] [--url] [--guests a@b.com,c@d.com] [--google-meet] [--timezone <IANA>]',
       ]);
       const title = flagString(flags, 'title');
       const start = flagString(flags, 'start');
@@ -361,6 +362,7 @@ async function runEventCommand(
           reminders: parseReminders(flags),
           guests: flagStringList(flags, 'guests'),
           googleMeet: flags.has('google-meet') ? flagBool(flags, 'google-meet') : undefined,
+          timezone: flagString(flags, 'timezone'),
         }),
         { json },
       );
@@ -390,8 +392,8 @@ async function runEventCommand(
       );
     }
     case 'schedule': {
-      validateFlags(flags, ['start', 'end', 'all-day', 'duration-minutes'], 'mytime agent event schedule', [
-        'Usage: mytime agent event schedule <id> --start <iso> [--end] [--all-day] [--duration-minutes 60]',
+      validateFlags(flags, ['start', 'end', 'all-day', 'duration-minutes', 'timezone'], 'mytime agent event schedule', [
+        'Usage: mytime agent event schedule <id> --start <iso> [--end] [--all-day] [--duration-minutes 60] [--timezone <IANA>]',
       ]);
       const id = requirePos([sub, ...rest], 1, 'event id', ['Usage: mytime agent event schedule <id> --start <iso>']);
       const start = flagString(flags, 'start');
@@ -403,6 +405,7 @@ async function runEventCommand(
           end: flagString(flags, 'end'),
           allDay: flagBool(flags, 'all-day'),
           durationMinutes: flagInt(flags, 'duration-minutes'),
+          timezone: flagString(flags, 'timezone'),
         }),
         { json },
       );
