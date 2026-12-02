@@ -147,6 +147,8 @@ export type GoogleEventPayload = {
   start: string;
   end: string;
   allDay?: boolean;
+  /** IANA zone sent with timed start/end so Google never has to guess. */
+  timeZone?: string;
   reminders?: Reminder[];
   mytimeType?: 'task' | 'event';
   mytimeId?: string;
@@ -158,10 +160,10 @@ export async function upsertEvent(calendarId: string, event: GoogleEventPayload,
   const calendar = getCalendarClient();
   const start = event.allDay
     ? { date: event.start }
-    : { dateTime: event.start };
+    : { dateTime: event.start, ...(event.timeZone ? { timeZone: event.timeZone } : {}) };
   const end = event.allDay
     ? { date: event.end }
-    : { dateTime: event.end };
+    : { dateTime: event.end, ...(event.timeZone ? { timeZone: event.timeZone } : {}) };
   const body: calendar_v3.Schema$Event = {
     summary: event.summary,
     description: event.description,

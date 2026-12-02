@@ -8,19 +8,19 @@ import { v4 as uuidv4 } from 'uuid';
 
 const SELECT = `
   SELECT id, title, notes, project, tags, priority, status, source, origin_provider, location, url, reminders,
-         attendees, organizer, self_response_status, meeting_provider, meeting_url, conference_request_id, all_day,
+         attendees, organizer, self_response_status, meeting_provider, meeting_url, conference_request_id, all_day, timezone,
          start, end, google_event_id, google_calendar_id, synced_at, updated_at, created_at, completed_at
   FROM items
 `;
 
-const INSERT_SQL = `INSERT INTO items (id, title, notes, project, tags, priority, status, source, origin_provider, location, url, reminders, attendees, organizer, self_response_status, meeting_provider, meeting_url, conference_request_id, start, end, all_day, google_event_id, google_calendar_id, synced_at, updated_at, created_at, completed_at)
-       VALUES (@id, @title, @notes, @project, @tags, @priority, @status, @source, @origin_provider, @location, @url, @reminders, @attendees, @organizer, @self_response_status, @meeting_provider, @meeting_url, @conference_request_id, @start, @end, @all_day, @google_event_id, @google_calendar_id, @synced_at, @updated_at, @created_at, @completed_at)`;
+const INSERT_SQL = `INSERT INTO items (id, title, notes, project, tags, priority, status, source, origin_provider, location, url, reminders, attendees, organizer, self_response_status, meeting_provider, meeting_url, conference_request_id, start, end, all_day, timezone, google_event_id, google_calendar_id, synced_at, updated_at, created_at, completed_at)
+       VALUES (@id, @title, @notes, @project, @tags, @priority, @status, @source, @origin_provider, @location, @url, @reminders, @attendees, @organizer, @self_response_status, @meeting_provider, @meeting_url, @conference_request_id, @start, @end, @all_day, @timezone, @google_event_id, @google_calendar_id, @synced_at, @updated_at, @created_at, @completed_at)`;
 
 const UPDATE_SQL = `UPDATE items SET title=@title, notes=@notes, project=@project, tags=@tags, priority=@priority,
        status=@status, source=@source, origin_provider=@origin_provider, location=@location, url=@url, reminders=@reminders,
        attendees=@attendees, organizer=@organizer, self_response_status=@self_response_status,
        meeting_provider=@meeting_provider, meeting_url=@meeting_url, conference_request_id=@conference_request_id,
-       start=@start, end=@end, all_day=@all_day, google_event_id=@google_event_id,
+       start=@start, end=@end, all_day=@all_day, timezone=@timezone, google_event_id=@google_event_id,
        google_calendar_id=@google_calendar_id, synced_at=@synced_at, updated_at=@updated_at, completed_at=@completed_at
        WHERE id=@id`;
 
@@ -57,6 +57,7 @@ export function createItem(
     start: partial.start,
     end: partial.end,
     allDay: partial.allDay ?? false,
+    timezone: partial.timezone,
     googleEventId: partial.googleEventId,
     googleCalendarId: partial.googleCalendarId,
     syncedAt: partial.syncedAt,
@@ -257,10 +258,10 @@ export function toggleDone(id: string): Item | null {
   });
 }
 
-export function scheduleItem(id: string, start: string, end: string): Item | null {
+export function scheduleItem(id: string, start: string, end: string, timezone?: string): Item | null {
   const item = getItem(id);
   if (!item || item.source !== 'task') return null;
-  return updateItem(id, { start, end, allDay: false, syncedAt: undefined });
+  return updateItem(id, { start, end, allDay: false, syncedAt: undefined, ...(timezone ? { timezone } : {}) });
 }
 
 export function scheduleAllDayItem(id: string, start: string, end: string): Item | null {
@@ -269,10 +270,16 @@ export function scheduleAllDayItem(id: string, start: string, end: string): Item
   return updateItem(id, { start, end, allDay: true, syncedAt: undefined });
 }
 
-export function rescheduleLocalItem(id: string, start: string, end: string, allDay: boolean): Item | null {
+export function rescheduleLocalItem(
+  id: string,
+  start: string,
+  end: string,
+  allDay: boolean,
+  timezone?: string,
+): Item | null {
   const item = getItem(id);
   if (!item || item.source === 'external') return null;
-  return updateItem(id, { start, end, allDay, syncedAt: undefined });
+  return updateItem(id, { start, end, allDay, syncedAt: undefined, ...(timezone ? { timezone } : {}) });
 }
 
 export function markSynced(id: string, googleEventId?: string, googleCalendarId?: string): Item | null {

@@ -69,7 +69,7 @@ Run `mytime agent --help` or `mytime agent --help task` for concise reference.
 
 ## Tips
 
-- Pass local times without a UTC offset (`2026-11-10T11:00:00`). mytime resolves them in the system zone with the correct DST offset. Explicit offsets that do not match the zone's offset for that date are rejected.
+- Pass local times without a UTC offset (`2026-11-10T11:00:00`). Timed events default to `Europe/Bucharest`: mytime resolves the wall-clock time in that zone (DST aware) and sends the zone to Google. Add `--timezone <IANA>` (e.g. `Europe/London`) to `event add`, `event schedule` or `task schedule` only when the user names another zone; a rescheduled event keeps its zone. Explicit offsets that do not match the zone for that date are rejected.
 - Treat conversation origin as project context. For example, work requested while operating in the `mytime` repository belongs to `@mytime` unless the user indicates another project.
 - Output is TOON-encoded and token-efficient; pipe through `grep` when filtering long lists.
 - External calendar events (`source: external`) can be edited, rescheduled, or deleted when their original calendar grants write access. Check item `capabilities` first.
