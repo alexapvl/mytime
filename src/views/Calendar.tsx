@@ -77,15 +77,21 @@ export type PendingEventDraft = {
 
 type CreatorKind = 'task' | 'event';
 
+/** Hour row for a timed item on `day`; events continuing from a previous day sit at 00:00. */
+function dayHourIndex(item: Item, day: DateTime): number {
+  const start = DateTime.fromISO(item.start!);
+  return start < day.startOf('day') ? 0 : start.hour;
+}
+
 /** Items in the same order as the day view renders them (all-day, then timed by hour). */
-function orderedDayItems(scheduled: Item[]): Item[] {
+function orderedDayItems(scheduled: Item[], day: DateTime): Item[] {
   const hours = hourLabels();
   const out: Item[] = [];
   const allDay = scheduled.filter((item) => !hasWeekTime(item));
   allDay.forEach((item) => out.push(item));
   hours.forEach((_, hi) => {
     const blocks = scheduled.filter(
-      (item) => hasWeekTime(item) && item.start && DateTime.fromISO(item.start).hour === hi,
+      (item) => hasWeekTime(item) && item.start && dayHourIndex(item, day) === hi,
     );
     blocks.forEach((item) => out.push(item));
   });
@@ -353,7 +359,7 @@ export function DayView({ onRefresh, onStatus, refreshToken, focusedDateISO, onF
   useEffect(() => {
     const loaded = listScheduledInRange(day.startOf('day').toISO()!, day.endOf('day').toISO()!);
     setItems(loaded);
-    const ordered = orderedDayItems(loaded.filter((i) => i.start));
+    const ordered = orderedDayItems(loaded.filter((i) => i.start), day);
     const anchor = pendingSelectRef.current;
     pendingSelectRef.current = 'nearest';
     if (anchor === 'first') setSelected(0);
@@ -366,7 +372,7 @@ export function DayView({ onRefresh, onStatus, refreshToken, focusedDateISO, onF
     if (refreshToken === undefined || refreshToken === 0) return;
     const loaded = listScheduledInRange(day.startOf('day').toISO()!, day.endOf('day').toISO()!);
     setItems(loaded);
-    const ordered = orderedDayItems(loaded.filter((i) => i.start));
+    const ordered = orderedDayItems(loaded.filter((i) => i.start), day);
     setSelected((s) => Math.min(s, Math.max(0, ordered.length - 1)));
   }, [refreshToken]);
 
@@ -447,7 +453,7 @@ export function DayView({ onRefresh, onStatus, refreshToken, focusedDateISO, onF
   };
 
   const scheduled = items.filter((i) => i.start);
-  const orderedItems = useMemo(() => orderedDayItems(scheduled), [scheduled]);
+  const orderedItems = useMemo(() => orderedDayItems(scheduled, day), [scheduled, day]);
   const hours = useMemo(() => hourLabels(), []);
   const isToday = day.hasSame(DateTime.local(), 'day');
   const sel =
@@ -461,7 +467,7 @@ export function DayView({ onRefresh, onStatus, refreshToken, focusedDateISO, onF
     allDay.forEach((item) => out.push({ key: item.id, hour: 'all day', item }));
     if (allDay.length > 0) out.push({ key: 'all-day-separator', separator: true });
     hours.forEach((hour, hi) => {
-      const blocks = scheduled.filter((item) => hasWeekTime(item) && item.start && DateTime.fromISO(item.start).hour === hi);
+      const blocks = scheduled.filter((item) => hasWeekTime(item) && item.start && dayHourIndex(item, day) === hi);
       if (blocks.length === 0) {
         out.push({ key: `empty-${hour}`, hour });
       } else {
@@ -469,7 +475,7 @@ export function DayView({ onRefresh, onStatus, refreshToken, focusedDateISO, onF
       }
     });
     return out;
-  }, [scheduled, hours]);
+  }, [scheduled, hours, day]);
 
   const maxLines = Math.max(1, contentRows - DAY_VIEW_HEADER_ROWS);
   const visibleLines = lines.slice(0, maxLines);
