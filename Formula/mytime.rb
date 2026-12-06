@@ -1,7 +1,7 @@
 class Mytime < Formula
   desc "Terminal task manager with Google and Apple Calendar sync and agent CLI"
   homepage "https://github.com/alexapvl/mytime"
-  version "0.4.4"
+  version "0.4.5"
   license "MIT"
 
   head "https://github.com/alexapvl/mytime.git", branch: "main"
@@ -12,13 +12,13 @@ class Mytime < Formula
   # Slim prebuilt pack (dist + node_modules). Uses Homebrew node@20. See scripts/build-macos-pack.sh.
   on_macos do
     on_arm do
-      url "https://github.com/alexapvl/mytime/releases/download/v0.4.4/mytime-0.4.4-macos-arm64.tar.gz"
-      sha256 "60fb72e9e34347274c533e0b49ec875eb4956a13f201b166a5518547c4ec2f8a"
+      url "https://github.com/alexapvl/mytime/releases/download/v0.4.5/mytime-0.4.5-macos-arm64.tar.gz"
+      sha256 "e65048d28d55089e0ec615839c3b4703d37fa15d602805760e9479e4deed8db9"
     end
 
     on_intel do
-      url "https://github.com/alexapvl/mytime/releases/download/v0.4.4/mytime-0.4.4-macos-x86_64.tar.gz"
-      sha256 "0d78357e0fb75455845f5c8b21db9874e57c396d343d1c4e6f69efdaa1a55b17"
+      url "https://github.com/alexapvl/mytime/releases/download/v0.4.5/mytime-0.4.5-macos-x86_64.tar.gz"
+      sha256 "95a86f7e2e6c2ec595d053618c77000994cddc10dc947e726c55505d08873f31"
     end
   end
 
