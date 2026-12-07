@@ -14,6 +14,7 @@ import { isSyncTokenExpired } from './errors.js';
 import type { AttendeeResponseStatus, EventAttendee, Reminder } from '../db/types.js';
 import { remindersToGoogle } from '../lib/reminders.js';
 import { isMytimeCalendarName } from '../calendar/backend.js';
+import { googleEventBounds } from './eventBounds.js';
 
 const CALENDAR_NAME = 'mytime-google';
 const LEGACY_CALENDAR_NAME = 'mytime';
@@ -158,18 +159,13 @@ export type GoogleEventPayload = {
 
 export async function upsertEvent(calendarId: string, event: GoogleEventPayload, eventId?: string) {
   const calendar = getCalendarClient();
-  const start = event.allDay
-    ? { date: event.start }
-    : { dateTime: event.start, ...(event.timeZone ? { timeZone: event.timeZone } : {}) };
-  const end = event.allDay
-    ? { date: event.end }
-    : { dateTime: event.end, ...(event.timeZone ? { timeZone: event.timeZone } : {}) };
+  const bounds = googleEventBounds(event.start, event.end, event.allDay === true, event.timeZone);
   const body: calendar_v3.Schema$Event = {
     summary: event.summary,
     description: event.description,
     location: event.location,
-    start,
-    end,
+    start: bounds.start,
+    end: bounds.end,
   };
 
   if (event.attendees !== undefined) {
