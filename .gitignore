@@ -35,3 +35,6 @@ web/node_modules/
 web/dist/
 web/.astro/
 web/.wrangler/
+
+# Social / campaign drafts
+/marketing/
