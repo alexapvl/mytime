@@ -13,6 +13,7 @@ import {
   patchGoogleEvent,
   restoreGoogleEvent,
 } from '../google/calendar.js';
+import { googleEventBounds } from '../google/eventBounds.js';
 import { remindersToGoogle } from '../lib/reminders.js';
 import {
   deleteAppleEvent,
@@ -89,8 +90,9 @@ function googlePatch(item: Item, patch: ExternalEventPatch): calendar_v3.Schema$
     const end = patch.end ?? item.end;
     const allDay = patch.allDay ?? item.allDay;
     if (!start || !end) throw new Error('External event must have a start and end');
-    body.start = allDay ? { date: start } : { dateTime: start };
-    body.end = allDay ? { date: end } : { dateTime: end };
+    const bounds = googleEventBounds(start, end, allDay);
+    body.start = bounds.start;
+    body.end = bounds.end;
   }
   return body;
 }
